@@ -13,55 +13,26 @@
 #define TIMEOUT -1
 
 int wait_for_level(int level);
+int dht22_start(void);
+int dht22_receive(uint16_t transmission_time[81]);
 
-void app_main(void){
+int app_main(void){
     vTaskDelay(pdMS_TO_TICKS(2000));
-    int64_t transmission_end, transmission_start, low_time, high_time, transmission_time[80];
+    uint16_t transmission_time[81], low_time, high_time;
     uint8_t data[5] = {0, 0, 0, 0, 0};
     uint16_t raw_humidity, raw_temperature;
 
-    gpio_set_direction(DHT_DATA_PIN, GPIO_MODE_INPUT);
-    
-    gpio_set_pull_mode(DHT_DATA_PIN, GPIO_PULLUP_ONLY);
-    esp_rom_delay_us(40);
-    
-    //output low for atleast 1ms and high for 20-40us is the start signal for dht22
-    gpio_set_direction(DHT_DATA_PIN, GPIO_MODE_OUTPUT);
-    gpio_set_level(DHT_DATA_PIN, LOW);
-    esp_rom_delay_us(1100);
-    gpio_set_level(DHT_DATA_PIN, HIGH);
-    esp_rom_delay_us(40);
-    //switch to input pullup mode for receiving data
-    gpio_set_direction(DHT_DATA_PIN, GPIO_MODE_INPUT);
-    gpio_set_pull_mode(DHT_DATA_PIN, GPIO_PULLUP_ONLY);
-
-    if(wait_for_level(LOW) == TIMEOUT){
-        printf("timeout error");
-    }
-    if(wait_for_level(HIGH) == TIMEOUT){
-        printf("timeout error");
+    if(dht22_start() == TIMEOUT){
+        return TIMEOUT;
     }
 
-    for(int i=0; i<80; i=i+2){
-
-    transmission_start = esp_timer_get_time();
-    if(wait_for_level(LOW) == TIMEOUT){
-        printf("timeout error");
+    if(dht22_receive(transmission_time) == TIMEOUT){
+        return TIMEOUT;
     }
-    transmission_end = esp_timer_get_time();
-    transmission_time[i] = transmission_end - transmission_start;
 
-    transmission_start = esp_timer_get_time();
-    if(wait_for_level(HIGH) == TIMEOUT){
-        printf("timeout error");
-    }
-    transmission_end = esp_timer_get_time();
-    transmission_time[i+1] = transmission_end - transmission_start;
-
-    }
     
     for(int i=0; i<80; ++i){
-        printf("%s: %" PRId64 "\n", i%2==0 ? "LOW" : "HIGH",  transmission_time[i]);
+        printf("%s: %" PRId16 "\n", i%2==0 ? "LOW" : "HIGH",  transmission_time[i]);
     }
 
     for(int i=0; i<40; ++i){
@@ -85,7 +56,7 @@ void app_main(void){
     raw_temperature |= data[3];
     
     bool neg_temp = false;
-    //negative temperature check, if msb 1 temperature is negative
+    //negative temperature check, if msb 1, temperature is negative
     if (raw_temperature & (1 << 15)){
         raw_temperature &= ~(1 << 15);
         neg_temp = true;
@@ -115,7 +86,7 @@ void app_main(void){
     printf("data1234: %d\n", checksum);
     printf("data4: %d", data[4]);
     
-
+    return 0;
 }
 
 int wait_for_level(int level){
@@ -125,5 +96,55 @@ int wait_for_level(int level){
             return TIMEOUT;
         }
     }
+    return 0;
+}
+
+    //Starts communication with dht22 and gets ready to receive data
+int dht22_start(void){
+    //output low for atleast 1ms and high for 20-40us is the start signal for dht22
+    gpio_set_direction(DHT_DATA_PIN, GPIO_MODE_OUTPUT);
+    gpio_set_level(DHT_DATA_PIN, LOW);
+    esp_rom_delay_us(1100);
+    gpio_set_level(DHT_DATA_PIN, HIGH);
+    esp_rom_delay_us(40);
+    //switch to input pullup mode for receiving data
+    gpio_set_direction(DHT_DATA_PIN, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(DHT_DATA_PIN, GPIO_PULLUP_ONLY);
+
+    //80us low and high inputs
+    if(wait_for_level(LOW) == TIMEOUT){
+        printf("timeout error");
+        return TIMEOUT;
+    }
+    if(wait_for_level(HIGH) == TIMEOUT){
+        printf("timeout error");
+        return TIMEOUT;
+    }
+    return 0;
+}
+
+    //Collects 40 bits of data
+int dht22_receive(uint16_t transmission_time[81]){
+    uint64_t transmission_end, transmission_start;
+
+    for(int i=0; i<80; i=i+2){
+
+    transmission_start = esp_timer_get_time();
+    if(wait_for_level(LOW) == TIMEOUT){
+        printf("timeout error");
+        return TIMEOUT;
+    }
+    transmission_end = esp_timer_get_time();
+    transmission_time[i] = transmission_end - transmission_start;
+
+    transmission_start = esp_timer_get_time();
+    if(wait_for_level(HIGH) == TIMEOUT){
+        printf("timeout error");
+        return TIMEOUT;
+    }
+    transmission_end = esp_timer_get_time();
+    transmission_time[i+1] = transmission_end - transmission_start;
+    }
+    
     return 0;
 }
