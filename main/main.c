@@ -14,6 +14,9 @@ void app_main(void)
             printf("Temperature: %.1f C\n", dht22_get_temperature());
             printf("Humidity: %.1f %%\n", dht22_get_humidity());
         }
+        else{
+            printf("Error\n");
+        }
 
         vTaskDelay(pdMS_TO_TICKS(2000));
     }

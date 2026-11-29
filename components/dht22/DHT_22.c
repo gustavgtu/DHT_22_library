@@ -28,8 +28,14 @@ static float temperature = NAN;
 static gpio_num_t dht_data_pin;
 
 int dht22_init(gpio_num_t pin){
-    dht_data_pin = pin;
-    return 0;
+
+    if(GPIO_IS_VALID_OUTPUT_GPIO(pin)){
+        dht_data_pin = pin;
+        return 0;
+    }
+    else{
+        return 1;
+    }
 }
 
 int dht22_read(void){
@@ -58,6 +64,8 @@ float dht22_get_temperature(void){
     return temperature;
 }
 
+//waits for dht22 to change level and checks for timeout
+//returns -1 if timeout
 int wait_while_level(int level){
     int64_t timeout_timer=esp_timer_get_time();
     while(gpio_get_level(dht_data_pin) == level){
@@ -80,7 +88,7 @@ int dht22_start(void){
     gpio_set_direction(dht_data_pin, GPIO_MODE_INPUT);
     gpio_set_pull_mode(dht_data_pin, GPIO_PULLUP_ONLY);
 
-    //80us low and high inputs
+    //skipping 80us low and high dht22 starting signals
     if(wait_while_level(LOW) == TIMEOUT){
         return TIMEOUT;
     }
@@ -90,7 +98,8 @@ int dht22_start(void){
     return 0;
 }
 
-    //Collects 40 bits of data
+//Collects dht22 transmission times which store the 
+//temperature and humidity data
 int dht22_receive(uint16_t transmission_time[80]){
     int64_t transmission_end, transmission_start;
 
@@ -114,6 +123,9 @@ int dht22_receive(uint16_t transmission_time[80]){
     return 0;
 }
 
+
+//Decodes signal transmission times into bits, 
+//does checksum and converts into humidity and temperature
 int dht22_decode(float *humidity, float *temperature, uint16_t transmission_time[80]){
     uint16_t raw_humidity, raw_temperature, low_time, high_time;
     uint8_t data[5] = {0, 0, 0, 0, 0};
@@ -161,6 +173,10 @@ int dht22_decode(float *humidity, float *temperature, uint16_t transmission_time
 
 }
 
+//dht22 checksum works by adding the all the integral and decimal
+//temp and humidity values and taking the lowest 8 bits of that
+//the checksum is done by comparing those 8 bits to the cheksum
+//value, if it matches its correct.
  int checksum(uint8_t data[]){
     uint8_t checksum = data[0]+data[1]+data[2]+data[3];
     //checksum
