@@ -19,14 +19,14 @@ int dht22_init(gpio_num_t pin);
 int dht22_read(void);
 
 /**
-* @brief Reads newly cached temperature
+* @brief Gets newly cached temperature
 *
 * @return last temperature measurement
 */
 float dht22_get_temperature(void);
 
 /**
-* @brief Reads newly cached humidity
+* @brief Gets newly cached humidity
 *
 * @return last humidity measurement
 */

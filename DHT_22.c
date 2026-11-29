@@ -6,7 +6,7 @@
 #include "driver/gpio.h"
 #include "esp_rom_sys.h"
 #include <math.h>
-#include "include/dht22.h"
+#include "dht22.h"
 #include <stdbool.h>
 
 #define LOW 0

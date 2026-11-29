@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "../components/dht22/include/dht22.h"
+#include "dht22.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
